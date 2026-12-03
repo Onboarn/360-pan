@@ -1,0 +1,45 @@
+name: Build iOS IPA (для AltStore, без подписи)
+on: workflow_dispatch
+defaults:
+  run:
+    working-directory: pano360-apk-project
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Проверка GoogleService-Info.plist
+        run: test -s ios/App/App/GoogleService-Info.plist || (echo "Нет ios/App/App/GoogleService-Info.plist (см. IOS.md)" && exit 1)
+      - run: npm install
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Схема URL для входа через Google
+        run: |
+          REV=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" ios/App/App/GoogleService-Info.plist 2>/dev/null || true)
+          if [ -n "$REV" ]; then
+            plutil -replace CFBundleURLTypes -json "[{\"CFBundleURLSchemes\":[\"$REV\"]}]" ios/App/App/Info.plist
+          else
+            echo "REVERSED_CLIENT_ID нет: вход через Google на iPhone не заработает (включи Google в Firebase и скачай plist заново)"
+          fi
+      - name: Сборка без подписи
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Упаковка IPA
+        run: |
+          APP=$(find build/Build/Products -maxdepth 3 -name 'App.app' | head -1)
+          test -d "$APP"
+          cp ios/App/App/GoogleService-Info.plist "$APP/GoogleService-Info.plist"
+          rm -rf Payload pano360.ipa && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry pano360.ipa Payload
+          ls -la pano360.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pano360-ios
+          path: pano360-apk-project/pano360.ipa

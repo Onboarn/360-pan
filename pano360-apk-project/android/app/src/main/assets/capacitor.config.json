@@ -6,6 +6,9 @@
 		"webContentsDebugEnabled": false,
 		"allowMixedContent": false
 	},
+	"ios": {
+		"contentInset": "always"
+	},
 	"plugins": {
 		"FirebaseAuthentication": {
 			"skipNativeAuth": false,
@@ -13,6 +16,23 @@
 				"google.com",
 				"apple.com"
 			]
+		}
+	},
+	"experimental": {
+		"ios": {
+			"spm": {
+				"swiftToolsVersion": "6.1",
+				"packageOptions": {
+					"@capacitor-firebase/authentication": {
+						"symlink": true
+					}
+				},
+				"packageTraits": {
+					"@capacitor-firebase/authentication": [
+						"Google"
+					]
+				}
+			}
 		}
 	}
 }

@@ -218,10 +218,16 @@ const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.a
 async function pano64(){return b64(addXmp(new Uint8Array(await outBlob.arrayBuffer()),outCv.width,outCv.height))}
 const sv=(t,ok)=>{$('sv').textContent=t;$('sv').style.color=ok?'#2ea043':'#e5484d'};
 $('save').onclick=async()=>{sv('Сохраняю…',1);
- try{const M=N.Media,name='Pano360',al=(await M.getAlbumsPath()).path+'/'+name;
-  try{await M.createAlbum({name})}catch(e){}
-  await M.savePhoto({path:'data:image/jpeg;base64,'+await pano64(),albumIdentifier:al,fileName:'pano360_'+Date.now()});
-  sv('Сохранено в галерею, альбом «'+name+'»',1)}
+ try{const M=N.Media,ios=N.Capacitor.getPlatform()==='ios',b=await pano64(),url='data:image/jpeg;base64,'+b,fn='pano360_'+Date.now();
+  if(ios){
+   try{await M.savePhoto({path:url,fileName:fn})}
+   catch(e1){const w=await N.Filesystem.writeFile({path:fn+'.jpg',data:b,directory:'CACHE'});await M.savePhoto({path:w.uri,fileName:fn})}
+   sv('Сохранено в приложение «Фото»',1)}
+  else{
+   const name='Pano360',al=(await M.getAlbumsPath()).path+'/'+name;
+   try{await M.createAlbum({name})}catch(e){}
+   await M.savePhoto({path:url,albumIdentifier:al,fileName:fn});
+   sv('Сохранено в галерею, альбом «'+name+'»',1)}}
  catch(e){sv('Не удалось сохранить: '+((e&&e.message)||e),0)}};
 $('share').onclick=async()=>{sv('',1);
  try{const w=await N.Filesystem.writeFile({path:'pano360_'+Date.now()+'.jpg',data:await pano64(),directory:'CACHE'});

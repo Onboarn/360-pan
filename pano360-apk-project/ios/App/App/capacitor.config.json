@@ -1,0 +1,46 @@
+{
+	"appId": "com.pano360.app",
+	"appName": "Панорама 360",
+	"webDir": "www",
+	"android": {
+		"webContentsDebugEnabled": false,
+		"allowMixedContent": false
+	},
+	"ios": {
+		"contentInset": "always"
+	},
+	"plugins": {
+		"FirebaseAuthentication": {
+			"skipNativeAuth": false,
+			"providers": [
+				"google.com",
+				"apple.com"
+			]
+		}
+	},
+	"experimental": {
+		"ios": {
+			"spm": {
+				"swiftToolsVersion": "6.1",
+				"packageOptions": {
+					"@capacitor-firebase/authentication": {
+						"symlink": true
+					}
+				},
+				"packageTraits": {
+					"@capacitor-firebase/authentication": [
+						"Google"
+					]
+				}
+			}
+		}
+	},
+	"packageClassList": [
+		"MediaPlugin",
+		"FirebaseAuthenticationPlugin",
+		"CAPBrowserPlugin",
+		"DevicePlugin",
+		"FilesystemPlugin",
+		"SharePlugin"
+	]
+}
