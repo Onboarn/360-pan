@@ -1,4 +1,3 @@
-
 const $=id=>document.getElementById(id),D=Math.PI/180;
 const show=id=>document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id));
 let R=null,stream,frames=[],targets=[],vw=0,vh=0,tU=0,tV=0,fpx=0,running=false,lastD=null,lastT=0,speed=99,stableT=0,busy=false,viewer=null,outBlob=null,outUrl='',outCv=null;
@@ -100,11 +99,18 @@ addEventListener('deviceorientation',e=>{if(e.beta!=null)R=mat(e.alpha||0,e.beta
 
 $('go').onclick=async()=>{
  $('err').textContent='';
- if(!(await refresh()))return;
- if(!st.allowed){pendingShow=false;$('payMsg').textContent='Бесплатные снимки закончились. Купи доступ или введи код.';$('perr').textContent='';show('pay');return}
  try{
-  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
-   if(await DeviceOrientationEvent.requestPermission()!=='granted')throw new Error('Нет доступа к датчикам движения');}
+  // 1. Сначала запрашиваем гироскоп строго по клику пользователя, пока браузер это разрешает
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const res = await DeviceOrientationEvent.requestPermission();
+   if(res!=='granted')throw new Error('Нет доступа к датчикам движения');
+  }
+
+  // 2. Затем проверяем подписку и лимиты через сервер
+  if(!(await refresh()))return;
+  if(!st.allowed){pendingShow=false;$('payMsg').textContent='Бесплатные снимки закончились. Купи доступ или введи код.';$('perr').textContent='';show('pay');return}
+
+  // 3. Запускаем камеру и сам процесс съёмки
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1440},height:{ideal:1920}},audio:false});
   vid.srcObject=stream;await vid.play();
   await new Promise(r=>{if(vid.videoWidth)r();else vid.onloadedmetadata=r});
@@ -121,6 +127,7 @@ $('go').onclick=async()=>{
   show('capt');running=true;upd();requestAnimationFrame(loop);
  }catch(e){$('err').textContent='Ошибка: '+(e.message||e)}
 };
+
 $('cancel').onclick=()=>{running=false;stream&&stream.getTracks().forEach(t=>t.stop());show('intro')};
 $('done').onclick=()=>stitch();
 const upd=()=>{const left=targets.length-frames.length;$('cnt').textContent=left>0?'Осталось кружков: '+left+' из '+targets.length:'Все кружки сняты!';$('cbar').style.width=(targets.length?frames.length/targets.length*100:0)+'%';$('done').disabled=frames.length<10};
