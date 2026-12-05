@@ -2,12 +2,21 @@
   "appId": "com.pano360.app",
   "appName": "Панорама 360",
   "webDir": "www",
-  "android": { "webContentsDebugEnabled": false, "allowMixedContent": false },
-  "ios": { "contentInset": "always" },
+  "android": {
+    "webContentsDebugEnabled": false,
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0c0d12"
+  },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": false,
-      "providers": ["google.com", "apple.com"]
+      "providers": [
+        "google.com",
+        "apple.com"
+      ]
     }
   },
   "experimental": {
@@ -15,12 +24,17 @@
       "spm": {
         "swiftToolsVersion": "6.1",
         "packageOptions": {
-          "@capacitor-firebase/authentication": { "symlink": true }
+          "@capacitor-firebase/authentication": {
+            "symlink": true
+          }
         },
         "packageTraits": {
-          "@capacitor-firebase/authentication": ["Google"]
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
         }
       }
     }
-  }
+  },
+  "backgroundColor": "#0c0d12"
 }

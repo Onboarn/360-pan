@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),D=Math.PI/180;
 const show=id=>{document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id));
- $('tabs').classList.toggle('on',id==='intro'||id==='gal');$('tb1').classList.toggle('act',id==='intro');$('tb2').classList.toggle('act',id==='gal')};
+ $('tabs').classList.toggle('on',id==='intro'||id==='gal');document.body.classList.toggle('tb',id==='intro'||id==='gal');document.body.classList.toggle('full',id==='capt');$('tb1').classList.toggle('act',id==='intro');$('tb2').classList.toggle('act',id==='gal')};
 let R=null,stream,frames=[],targets=[],vw=0,vh=0,tU=0,tV=0,fpx=0,running=false,lastD=null,lastT=0,speed=99,stableT=0,busy=false,viewer=null,outBlob=null,outUrl='',outCv=null;
 const N=window.N,native=!!(N&&N.Capacitor.isNativePlatform()),FA=native?N.FirebaseAuthentication:null;
 let me=null,st=null,devId='',pendingShow=false,gyOn=false;
@@ -286,6 +286,8 @@ $('gback').onclick=()=>{gv&&gv.destroy();gv=null;renderGal();show('gal')};
 $('gdel').onclick=async()=>{if(!gi||!confirm('Удалить эту панораму из галереи?'))return;
  try{await gDel(gi.id)}catch(e){gSay('Не удалось удалить',0);return}
  gv&&gv.destroy();gv=null;gi=null;renderGal();show('gal')};
+$('rclose').onclick=()=>$('again').onclick();
+$('rgal').onclick=()=>{$('again').onclick();renderGal();show('gal')};
 $('tb1').onclick=()=>show('intro');
 $('tb2').onclick=()=>{renderGal();show('gal')};
 $('again').onclick=()=>{$('sv').textContent='';viewer&&viewer.destroy&&viewer.destroy();viewer=null;gyOn=false;outCv=null;frames=[];$('flat').style.display='none';$('pano').style.display='block';$('tog').textContent='Плоское фото';show('intro');refresh()};
