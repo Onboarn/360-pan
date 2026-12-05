@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),D=Math.PI/180;
-const show=id=>document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id));
+const show=id=>{document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id));
+ $('tabs').classList.toggle('on',id==='intro'||id==='gal');$('tb1').classList.toggle('act',id==='intro');$('tb2').classList.toggle('act',id==='gal')};
 let R=null,stream,frames=[],targets=[],vw=0,vh=0,tU=0,tV=0,fpx=0,running=false,lastD=null,lastT=0,speed=99,stableT=0,busy=false,viewer=null,outBlob=null,outUrl='',outCv=null;
 const N=window.N,native=!!(N&&N.Capacitor.isNativePlatform()),FA=native?N.FirebaseAuthentication:null;
 let me=null,st=null,devId='',pendingShow=false,gyOn=false;
@@ -86,6 +87,7 @@ function makeSphere(cv,src,lon0){
  addEventListener('resize',req);req();
  return{setGyro(on){gy=on;req()},destroy(){dead=true;cancelAnimationFrame(raf);removeEventListener('resize',req);const x=gl.getExtension('WEBGL_lose_context');x&&x.loseContext()}}}
 function showResult(){
+ $('sv').textContent='';addToGallery().then(ok=>{if(ok)sv('Добавлено в галерею приложения',1)});
  $('flat').src=outUrl;$('flat').style.display='none';$('pano').style.display='block';$('tog').textContent='Плоское фото';$('gy').textContent='Гиро: выкл';
  show('res');
  try{const d0=dirOf(frames[0].R);viewer=makeSphere($('pano'),outCv,Math.atan2(d0[0],d0[1]))}
@@ -97,6 +99,14 @@ const dirOf=m=>[-m[2],-m[5],-m[8]];
 const toCam=(m,w)=>[m[0]*w[0]+m[3]*w[1]+m[6]*w[2],m[1]*w[0]+m[4]*w[1]+m[7]*w[2],m[2]*w[0]+m[5]*w[1]+m[8]*w[2]];
 addEventListener('deviceorientation',e=>{if(e.beta!=null)R=mat(e.alpha||0,e.beta,e.gamma)});
 
+const camHelp='Нет доступа к камере. Открой Настройки iPhone → Панорама 360 → включи «Камера» и попробуй снова.';
+async function camPerm(){
+ if(!native||N.Capacitor.getPlatform()!=='ios'||!N.Camera)return;
+ let p;try{p=await N.Camera.checkPermissions()}catch(e){return}
+ if(p.camera==='granted')return;
+ if(p.camera==='denied')throw new Error(camHelp);
+ let r;try{r=await N.Camera.requestPermissions({permissions:['camera']})}catch(e){return}
+ if(r.camera!=='granted')throw new Error(camHelp)}
 $('go').onclick=async()=>{
  $('err').textContent='';
  try{
@@ -111,6 +121,8 @@ $('go').onclick=async()=>{
   if(!st.allowed){pendingShow=false;$('payMsg').textContent='Бесплатные снимки закончились. Купи доступ или введи код.';$('perr').textContent='';show('pay');return}
 
   // 3. Запускаем камеру и сам процесс съёмки
+  await camPerm();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Камера недоступна в этом окне');
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1440},height:{ideal:1920}},audio:false});
   vid.srcObject=stream;await vid.play();
   await new Promise(r=>{if(vid.videoWidth)r();else vid.onloadedmetadata=r});
@@ -125,7 +137,7 @@ $('go').onclick=async()=>{
    for(let k=0;k<n;k++){const lon=yaw0+(k+(ri%2&&ri<3?.5:0))*2*Math.PI/n,la=p*D;
     targets.push({w:[Math.cos(la)*Math.sin(lon),Math.cos(la)*Math.cos(lon),Math.sin(la)],done:false});}});
   show('capt');running=true;upd();requestAnimationFrame(loop);
- }catch(e){$('err').textContent='Ошибка: '+(e.message||e)}
+ }catch(e){$('err').textContent=(e&&e.name==='NotAllowedError')?camHelp:'Ошибка: '+(e.message||e)}
 };
 
 $('cancel').onclick=()=>{running=false;stream&&stream.getTracks().forEach(t=>t.stop());show('intro')};
@@ -222,23 +234,59 @@ function addXmp(u8,w,h){
  const out=new Uint8Array(u8.length+body.length+4);
  out.set(u8.subarray(0,at),0);out[at]=0xFF;out[at+1]=0xE1;out[at+2]=len>>8;out[at+3]=len&255;out.set(body,at+4);out.set(u8.subarray(at),at+4+body.length);return out}
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
-async function pano64(){return b64(addXmp(new Uint8Array(await outBlob.arrayBuffer()),outCv.width,outCv.height))}
-const sv=(t,ok)=>{$('sv').textContent=t;$('sv').style.color=ok?'#2ea043':'#e5484d'};
-$('save').onclick=async()=>{sv('Сохраняю…',1);
- try{const M=N.Media,ios=N.Capacitor.getPlatform()==='ios',b=await pano64(),url='data:image/jpeg;base64,'+b,fn='pano360_'+Date.now();
+const bytes64=(u8,w,h)=>b64(addXmp(u8,w,h));
+async function pano64(){return bytes64(new Uint8Array(await outBlob.arrayBuffer()),outCv.width,outCv.height)}
+const sv=(t,ok)=>{$('sv').textContent=t;$('sv').style.color=ok?'#2ea043':'#ff6b70'};
+async function toPhotos(b,say){say('Сохраняю…',1);
+ try{const M=N.Media,ios=N.Capacitor.getPlatform()==='ios',url='data:image/jpeg;base64,'+b,fn='pano360_'+Date.now();
   if(ios){
    try{await M.savePhoto({path:url,fileName:fn})}
    catch(e1){const w=await N.Filesystem.writeFile({path:fn+'.jpg',data:b,directory:'CACHE'});await M.savePhoto({path:w.uri,fileName:fn})}
-   sv('Сохранено в приложение «Фото»',1)}
+   say('Сохранено в приложение «Фото»',1)}
   else{
    const name='Pano360',al=(await M.getAlbumsPath()).path+'/'+name;
    try{await M.createAlbum({name})}catch(e){}
    await M.savePhoto({path:url,albumIdentifier:al,fileName:fn});
-   sv('Сохранено в галерею, альбом «'+name+'»',1)}}
- catch(e){sv('Не удалось сохранить: '+((e&&e.message)||e),0)}};
-$('share').onclick=async()=>{sv('',1);
- try{const w=await N.Filesystem.writeFile({path:'pano360_'+Date.now()+'.jpg',data:await pano64(),directory:'CACHE'});
+   say('Сохранено в галерею, альбом «'+name+'»',1)}}
+ catch(e){say('Не удалось сохранить: '+((e&&e.message)||e),0)}}
+async function sharePano(b,say){say('',1);
+ try{const w=await N.Filesystem.writeFile({path:'pano360_'+Date.now()+'.jpg',data:b,directory:'CACHE'});
   await N.Share.share({title:'Панорама 360',files:[w.uri]})}
- catch(e){if(!/cancel/i.test((e&&e.message)||''))sv('Не удалось поделиться: '+((e&&e.message)||e),0)}};
+ catch(e){if(!/cancel/i.test((e&&e.message)||''))say('Не удалось поделиться: '+((e&&e.message)||e),0)}}
+$('save').onclick=async()=>toPhotos(await pano64(),sv);
+$('share').onclick=async()=>sharePano(await pano64(),sv);
+
+// ---- Галерея (IndexedDB) ----
+const DB=()=>new Promise((ok,no)=>{const r=indexedDB.open('pano360',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const dbx=async(mode,fn)=>{const db=await DB();return new Promise((ok,no)=>{const t=db.transaction('p',mode),r=fn(t.objectStore('p'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}})};
+const gAll=()=>dbx('readonly',s=>s.getAll()).then(a=>(a||[]).sort((x,y)=>y.id-x.id));
+const gPut=i=>dbx('readwrite',s=>s.put(i));
+const gDel=id=>dbx('readwrite',s=>s.delete(id));
+let gi=null,gv=null,gUrl='';
+async function addToGallery(){
+ try{const t=document.createElement('canvas');t.width=400;t.height=200;t.getContext('2d').drawImage(outCv,0,0,400,200);
+  await gPut({id:Date.now(),w:outCv.width,h:outCv.height,data:await outBlob.arrayBuffer(),thumb:t.toDataURL('image/jpeg',.75)});return true}
+ catch(e){sv('Не удалось добавить в галерею',0);return false}}
+async function renderGal(){
+ const a=await gAll().catch(()=>[]),g=$('ggrid');
+ $('gcnt').textContent=a.length?a.length+' шт.':'';$('gempty').style.display=a.length?'none':'block';g.innerHTML='';
+ a.forEach(i=>{const d=document.createElement('button'),im=new Image(),l=document.createElement('span');d.className='gi';im.src=i.thumb;im.alt='';
+  l.textContent=new Date(i.id).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' '+new Date(i.id).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  d.append(im,l);d.onclick=()=>openG(i);g.append(d)})}
+async function openG(i){
+ gi=i;$('gs').textContent='';show('gview');
+ gUrl&&URL.revokeObjectURL(gUrl);gUrl=URL.createObjectURL(new Blob([i.data],{type:'image/jpeg'}));
+ try{const im=new Image();im.src=gUrl;await im.decode();gv&&gv.destroy();gv=makeSphere($('gpano'),im,0)}
+ catch(e){gv=null;$('gs').textContent='Не удалось открыть 360°';$('gs').style.color='#ff6b70'}}
+const gSay=(t,ok)=>{$('gs').textContent=t;$('gs').style.color=ok?'#2ea043':'#ff6b70'};
+const gB64=()=>bytes64(new Uint8Array(gi.data),gi.w,gi.h);
+$('gsave').onclick=()=>toPhotos(gB64(),gSay);
+$('gshare').onclick=()=>sharePano(gB64(),gSay);
+$('gback').onclick=()=>{gv&&gv.destroy();gv=null;renderGal();show('gal')};
+$('gdel').onclick=async()=>{if(!gi||!confirm('Удалить эту панораму из галереи?'))return;
+ try{await gDel(gi.id)}catch(e){gSay('Не удалось удалить',0);return}
+ gv&&gv.destroy();gv=null;gi=null;renderGal();show('gal')};
+$('tb1').onclick=()=>show('intro');
+$('tb2').onclick=()=>{renderGal();show('gal')};
 $('again').onclick=()=>{$('sv').textContent='';viewer&&viewer.destroy&&viewer.destroy();viewer=null;gyOn=false;outCv=null;frames=[];$('flat').style.display='none';$('pano').style.display='block';$('tog').textContent='Плоское фото';show('intro');refresh()};
 boot();

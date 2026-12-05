@@ -5,4 +5,5 @@ import { Browser } from '@capacitor/browser';
 import { Media } from '@capacitor-community/media';
 import { Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-window.N = { Capacitor, FirebaseAuthentication, Device, Browser, Media, Filesystem, Share };
+import { Camera } from '@capacitor/camera';
+window.N = { Capacitor, FirebaseAuthentication, Device, Browser, Media, Filesystem, Share, Camera };
